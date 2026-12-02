@@ -1,0 +1,10 @@
+*.pem
+*.key
+.env
+*.pfx
+*.p12
+__pycache__/
+*.obj
+*.lib
+release/
+.venv/
