@@ -1,4 +1,4 @@
-// Little Keys 2.1.2: native Win32, no network or external runtime.
+// Little Keys 2.1.3: native Win32, no network or external runtime.
 #define WIN32_LEAN_AND_MEAN
 #define _WIN32_WINNT 0x0601
 #include <windows.h>
@@ -10,10 +10,11 @@
 static HWND win;
 static HHOOK hook;
 static HINSTANCE inst;
-static HBITMAP image; static int loaded=-1;
+static HBITMAP image, mascot; static int loaded=-1;
 static HDC canvas,source;
 static HBITMAP buffer;
-static int cw,ch,mode,idx[10]={0,0,0,0,6},automatic=1,muted,paused,timed;
+enum { MODE_COUNT=11, FLAG_MODE=10, FLAG_COUNT=20, MASCOT_ID=1161 };
+static int cw,ch,mode,idx[MODE_COUNT]={0,0,0,0,6},automatic=1,muted,paused,timed;
 static DWORD modeAt,lastInput,sessionAt,keyAt;
 static WCHAR keyText[96];
 static BYTE held[256], hookHeld[256];
@@ -21,9 +22,9 @@ static int points,dragging,lastX,lastY;
 struct Mark {int x,y,px,py,c;};
 static struct Mark marks[1500];
 static int nextMark;
-static const int first[]={0,6,14,123,25,32,91,101,109,121};
-static const int count[]={6,8,6,18,7,59,10,8,12,1};
-static const COLORREF bg=RGB(23,30,39), panel=RGB(39,49,61), ink=RGB(219,225,230);
+static const int first[]={0,6,14,123,25,32,91,101,109,121,141};
+static const int count[]={6,8,6,18,7,59,10,8,12,1,FLAG_COUNT};
+static const COLORREF bg=RGB(38,51,66), panel=RGB(67,84,102), ink=RGB(229,235,238);
 static const COLORREF colors[]={RGB(176,126,133),RGB(112,155,172),RGB(192,163,112),RGB(132,166,134),RGB(158,140,183)};
 static DWORD now(){return GetTickCount();}
 static int elapsed(DWORD a,DWORD b,DWORD ms){return a-b>=ms;}
@@ -38,9 +39,12 @@ static void text(HDC dc,const WCHAR *s,RECT r,int size,COLORREF c,int bold){
     DrawTextW(dc,s,-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS); SelectObject(dc,old);DeleteObject(f);
 }
 static void layout(int *x,int *y,int *w,int *h){
-    int room=ch-ch/7; *w=cw; *h=cw*384/640;
+    int room=ch-ch/7, side=cw/4;
+    if(side>room/2)side=room/2;
+    int avail=cw-side;
+    *w=avail; *h=avail*384/640;
     if(*h>room){*h=room;*w=room*640/384;}
-    *x=(cw-*w)/2;*y=(room-*h)/2;
+    *x=(avail-*w)/2;*y=(room-*h)/2;
 }
 static void draw(){
     int x,y,w,h,n=current(); layout(&x,&y,&w,&h);
@@ -50,6 +54,15 @@ static void draw(){
         HGDIOBJ old=SelectObject(source,image);BITMAP bm;GetObject(image,sizeof(bm),&bm);
         SetStretchBltMode(canvas,HALFTONE);SetBrushOrgEx(canvas,0,0,0);
         StretchBlt(canvas,x,y,w,h,source,0,0,bm.bmWidth,bm.bmHeight,SRCCOPY);SelectObject(source,old);
+    }
+    // Dedicated sidebar outside the interactive scene, visible even during pause.
+    if(mascot){
+        int room=ch-ch/7, side=cw/4;
+        if(side>room/2)side=room/2;
+        HGDIOBJ old=SelectObject(source,mascot);
+        SetStretchBltMode(canvas,HALFTONE);SetBrushOrgEx(canvas,0,0,0);
+        StretchBlt(canvas,cw-side,(room-2*side)/2,side,2*side,source,0,0,240,480,SRCCOPY);
+        SelectObject(source,old);
     }
     if(mode==9&&!paused){
         for(int i=0;i<points;i++){
@@ -62,9 +75,9 @@ static void draw(){
     }
     // Subtle version indicator lets parents verify the staged update.
     RECT version={cw*87/100,ch-ch/7,cw,ch};
-    text(canvas,L"2.1.2",version,ch/45+5,RGB(154,171,184),0);
+    text(canvas,L"2.1.3",version,ch/45+5,RGB(154,171,184),0);
     if(keyText[0]){
-        RECT r={cw/10,ch-ch/7,cw*9/10,ch};
+        RECT r={cw/10,ch-ch/7,cw*85/100,ch};
         paintrect(canvas,r.left+cw/20,r.top+3,r.right-r.left-cw/10,r.bottom-r.top-6,panel);
         text(canvas,keyText,r,ch/20+8,ink,1);
     }
@@ -114,6 +127,7 @@ static int parent(UINT k){
     if(k==VK_F11){setmode(mode,1);return 1;}
     if(k>=VK_F1&&k<=VK_F10){setmode(k-VK_F1,0);return 1;}
     switch(k){
+    case 'F':setmode(FLAG_MODE,0);return 1;
     case 'M':muted=!muted;if(muted)PlaySoundW(0,0,0);break;
     case 'P':paused=!paused;sessionAt=now();modeAt=sessionAt;break;
     case 'T':timed=!timed;sessionAt=now();break;
@@ -130,10 +144,10 @@ static void mark(int x,int y,int px,int py){
 static void action(UINT k,int mx,int my,int mouse){
     if(paused)return;
     DWORD t=now(); if(!elapsed(t,lastInput,80))return;
-    if(automatic&&elapsed(t,modeAt,90000)){mode=(mode+1)%10;modeAt=t;}
+    if(automatic&&elapsed(t,modeAt,90000)){mode=(mode+1)%MODE_COUNT;modeAt=t;}
     lastInput=t;
     int x=0,y=0,w=0,h=0;layout(&x,&y,&w,&h);
-    if(mouse&&w&&h){mx=(mx-x)*640/w;my=(my-y)*384/h;}
+    if(mouse){if(w<=0||h<=0||mx<x||mx>=x+w||my<y||my>=y+h)return;mx=(mx-x)*640/w;my=(my-y)*384/h;}
     int n=idx[mode];
     if(mode==9){if(!mouse){mx=80+(int)(t%470);my=85+(int)((t/11)%200);}mark(mx,my,mx,my);}
     else if(mode==1){n=mouse?(mx-58)*8/524:(k>='1'&&k<='8'?k-'1':n+1);if(n<0)n=0;idx[mode]=n%8;}
@@ -206,13 +220,15 @@ static LRESULT CALLBACK wnd(HWND h,UINT msg,WPARAM wp,LPARAM lp){
 int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR cmd,int show){
     inst=h; sounds(); canvas=CreateCompatibleDC(0);source=CreateCompatibleDC(0);
     if(!canvas||!source)return 3;
+    mascot=(HBITMAP)LoadImageW(inst,MAKEINTRESOURCEW(MASCOT_ID),IMAGE_BITMAP,0,0,LR_CREATEDIBSECTION);
+    if(!mascot)return 4;
     WNDCLASSW cls={0};cls.lpfnWndProc=wnd;cls.hInstance=h;cls.hCursor=LoadCursorW(0,IDC_ARROW);cls.lpszClassName=L"LittleKeys21";
     if(!RegisterClassW(&cls))return 1;
-    win=CreateWindowExW(WS_EX_TOPMOST,cls.lpszClassName,L"Little Keys 2.1.2",WS_POPUP,0,0,GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN),0,0,h,0);
+    win=CreateWindowExW(WS_EX_TOPMOST,cls.lpszClassName,L"Little Keys 2.1.3",WS_POPUP,0,0,GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN),0,0,h,0);
     if(!win)return 2;
     ShowWindow(win,SW_SHOW);SetForegroundWindow(win);SetFocus(win);
     hook=SetWindowsHookExW(WH_KEYBOARD_LL,keyhook,h,0);
     modeAt=sessionAt=now();SetTimer(win,1,250,0);UpdateWindow(win);
     MSG msg;while(GetMessageW(&msg,0,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
-    DeleteDC(canvas);DeleteDC(source);if(buffer)DeleteObject(buffer);if(image)DeleteObject(image);return 0;
+    DeleteDC(canvas);DeleteDC(source);if(buffer)DeleteObject(buffer);if(image)DeleteObject(image);if(mascot)DeleteObject(mascot);return 0;
 }
