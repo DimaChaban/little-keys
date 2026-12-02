@@ -10,7 +10,7 @@
 static HWND win;
 static HHOOK hook;
 static HINSTANCE inst;
-static HBITMAP image[141];
+static HBITMAP image; static int loaded=-1;
 static HDC canvas,source;
 static HBITMAP buffer;
 static int cw,ch,mode,idx[10],automatic=1,muted,paused,timed;
@@ -45,8 +45,9 @@ static void layout(int *x,int *y,int *w,int *h){
 static void draw(){
     int x,y,w,h,n=current(); layout(&x,&y,&w,&h);
     paintrect(canvas,0,0,cw,ch,bg);
-    if(n>=0 && n<141 && image[n]){
-        HGDIOBJ old=SelectObject(source,image[n]);BITMAP bm;GetObject(image[n],sizeof(bm),&bm);
+    if(n!=loaded){if(image)DeleteObject(image);image=(HBITMAP)LoadImageW(inst,MAKEINTRESOURCEW(1000+n),IMAGE_BITMAP,0,0,LR_CREATEDIBSECTION);loaded=n;}
+    if(image){
+        HGDIOBJ old=SelectObject(source,image);BITMAP bm;GetObject(image,sizeof(bm),&bm);
         SetStretchBltMode(canvas,HALFTONE);SetBrushOrgEx(canvas,0,0,0);
         StretchBlt(canvas,x,y,w,h,source,0,0,bm.bmWidth,bm.bmHeight,SRCCOPY);SelectObject(source,old);
     }
@@ -138,7 +139,7 @@ static void action(UINT k,int mx,int my,int mouse){
     else if(mode==8){
         // Original paired screens: first variant of each shape, then same prompt with correct answer highlighted.
         int prompt=(n/2)%6, choice=-1;
-        if(mouse&&my>=195&&my<=335)choice=mx<250?0:mx<390?1:2;
+        if(mouse){if(my<195||my>335)return;choice=mx<250?0:mx<390?1:2;}
         else if(k>='1'&&k<='3')choice=k-'1';
         else if(k==VK_LEFT)choice=0;else if(k==VK_DOWN)choice=1;else if(k==VK_RIGHT)choice=2;
         const int right[]={1,0,2,1,1,0};
@@ -153,7 +154,10 @@ static LRESULT CALLBACK keyhook(int code,WPARAM wp,LPARAM lp){
         // Suppress OS navigation only while our window is foreground. Parent F5 always available.
         if(k==VK_LWIN||k==VK_RWIN||((e->flags&LLKHF_ALTDOWN)&&(k==VK_TAB||k==VK_F4||k==VK_ESCAPE||k==VK_SPACE))||
            (k==VK_ESCAPE&&(GetAsyncKeyState(VK_CONTROL)&0x8000))){
-            if(wp==WM_KEYDOWN||wp==WM_SYSKEYDOWN)PostMessageW(win,WM_APP+1,k,(e->scanCode<<16));
+            if(k<256){
+                if(wp==WM_KEYUP||wp==WM_SYSKEYUP)held[k]=0;
+                else if(!held[k]){held[k]=1;PostMessageW(win,WM_APP+1,k,(e->scanCode<<16));}
+            }
             return 1;
         }
     }return CallNextHookEx(hook,code,wp,lp);
@@ -195,8 +199,7 @@ static LRESULT CALLBACK wnd(HWND h,UINT msg,WPARAM wp,LPARAM lp){
 }
 int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR cmd,int show){
     inst=h; sounds(); canvas=CreateCompatibleDC(0);source=CreateCompatibleDC(0);
-    // Images load lazily per mode in future; the 2.1 palette assets are still small enough for 2 GB.
-    for(int i=0;i<141;i++)image[i]=(HBITMAP)LoadImageW(h,MAKEINTRESOURCEW(1000+i),IMAGE_BITMAP,0,0,LR_CREATEDIBSECTION);
+    if(!canvas||!source)return 3;
     WNDCLASSW cls={0};cls.lpfnWndProc=wnd;cls.hInstance=h;cls.hCursor=LoadCursorW(0,IDC_ARROW);cls.lpszClassName=L"LittleKeys21";
     if(!RegisterClassW(&cls))return 1;
     win=CreateWindowExW(WS_EX_TOPMOST,cls.lpszClassName,L"Little Keys 2.1",WS_POPUP,0,0,GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN),0,0,h,0);
@@ -205,5 +208,5 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR cmd,int show){
     hook=SetWindowsHookExW(WH_KEYBOARD_LL,keyhook,h,0);
     modeAt=sessionAt=now();SetTimer(win,1,250,0);UpdateWindow(win);
     MSG msg;while(GetMessageW(&msg,0,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
-    DeleteDC(canvas);DeleteDC(source);if(buffer)DeleteObject(buffer);for(int i=0;i<141;i++)if(image[i])DeleteObject(image[i]);return 0;
+    DeleteDC(canvas);DeleteDC(source);if(buffer)DeleteObject(buffer);if(image)DeleteObject(image);return 0;
 }
