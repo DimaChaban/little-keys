@@ -15,14 +15,15 @@ jobs:
       - name: Install x86 compiler and art tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-mingw-w64-i686 binutils-mingw-w64-i686 python3-pil fonts-dejavu-core
+          sudo apt-get install -y gcc-mingw-w64-i686 binutils-mingw-w64-i686 python3-pil fonts-dejavu-core librsvg2-bin
       - name: Build and verify Windows 7 x86
         run: PATH=/usr/bin:$PATH bash src/build.sh
       - name: Make standalone preview ZIP
         run: |
           cp docs/CONTROLS-2.1.txt build/README.txt
+          cp src/FLAGS-LICENSE.txt build/FLAGS-LICENSE.txt
           cd build
-          zip -9 LittleKeys-2.1-preview.zip LittleKeys.exe README.txt
+          zip -9 LittleKeys-2.1-preview.zip LittleKeys.exe README.txt FLAGS-LICENSE.txt
       - uses: actions/upload-artifact@v4
         with:
           name: LittleKeys-2.1-Windows7-x86-preview
@@ -30,6 +31,8 @@ jobs:
             build/LittleKeys-2.1-preview.zip
             build/transport-preview.png
             build/art-preview.png
+            build/flags-preview.png
+            build/companion-preview.png
           if-no-files-found: error
 
   windows-smoke:
