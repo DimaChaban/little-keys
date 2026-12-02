@@ -13,7 +13,7 @@ static HINSTANCE inst;
 static HBITMAP image; static int loaded=-1;
 static HDC canvas,source;
 static HBITMAP buffer;
-static int cw,ch,mode,idx[10],automatic=1,muted,paused,timed;
+static int cw,ch,mode,idx[10]={0,0,0,0,6},automatic=1,muted,paused,timed;
 static DWORD modeAt,lastInput,sessionAt,keyAt;
 static WCHAR keyText[96];
 static BYTE held[256], hookHeld[256];
@@ -134,17 +134,19 @@ static void action(UINT k,int mx,int my,int mouse){
     int n=idx[mode];
     if(mode==9){if(!mouse){mx=80+(int)(t%470);my=85+(int)((t/11)%200);}mark(mx,my,mx,my);}
     else if(mode==1){n=mouse?(mx-58)*8/524:(k>='1'&&k<='8'?k-'1':n+1);if(n<0)n=0;idx[mode]=n%8;}
-    else if(mode==4){n=mouse?(mx<320?(my<195?0:3):(mx<460?(my<195?1:4):(my<195?2:5))):n+1;idx[mode]=(n%6)+1;}
+    else if(mode==4){
+        if(mouse){const int bx[]={170,320,472,220,370,490},by[]={125,116,132,230,224,246};int best=2704;n=-1;for(int i=0;i<6;i++){int dx=mx-bx[i],dy=my-by[i];int d=dx*dx+dy*dy;if(d<best){best=d;n=i;}}if(n<0)return;}else n=(n+1)%6; if(!mouse&&idx[mode]==6)n=0;idx[mode]=n;
+    }
     else if(mode==6){idx[mode]=(k>='1'&&k<='9'&&!mouse)?k-'1':(k=='0'&&!mouse?9:(n+1)%10);}
     else if(mode==8){
         // Original paired screens: first variant of each shape, then same prompt with correct answer highlighted.
         int prompt=(n/2)%6, choice=-1;
-        if(mouse){if(my<195||my>335)return;choice=mx<250?0:mx<390?1:2;}
+        if(mouse){if(my<199||my>315)return;if(mx>=113&&mx<=238)choice=0;else if(mx>=258&&mx<=383)choice=1;else if(mx>=403&&mx<=528)choice=2;else return;}
         else if(k>='1'&&k<='3')choice=k-'1';
         else if(k==VK_LEFT)choice=0;else if(k==VK_DOWN)choice=1;else if(k==VK_RIGHT)choice=2;
-        const int right[]={1,0,2,1,1,0};
+        const int right[]={1,0,2,1,2,0};
         if(n&1)idx[mode]=(n+1)%12;
-        else if(choice<0||choice==right[prompt])idx[mode]=n+1;
+        else if(choice==right[prompt])idx[mode]=n+1;else return;
     } else idx[mode]=(n+1)%count[mode];
     tone(idx[mode]);repaint();
 }
