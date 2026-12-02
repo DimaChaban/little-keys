@@ -106,7 +106,7 @@ static void namekey(UINT k,LPARAM lp){
 static void setmode(int m,int a){mode=m;automatic=a;modeAt=now();paused=0;dragging=0;repaint();}
 static int parent(UINT k){
     if(!(GetAsyncKeyState(VK_CONTROL)&0x8000)||!(GetAsyncKeyState(VK_SHIFT)&0x8000))return 0;
-    if(k==VK_F5){DestroyWindow(win);return 1;}
+    if(k==VK_F5||k=='Q'){DestroyWindow(win);return 1;}
     if(k==VK_F12){setmode(4,0);return 1;}
     if(k==VK_F11){setmode(mode,1);return 1;}
     if(k>=VK_F1&&k<=VK_F10){setmode(k-VK_F1,0);return 1;}
@@ -205,7 +205,7 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR cmd,int show){
     if(!canvas||!source)return 3;
     WNDCLASSW cls={0};cls.lpfnWndProc=wnd;cls.hInstance=h;cls.hCursor=LoadCursorW(0,IDC_ARROW);cls.lpszClassName=L"LittleKeys21";
     if(!RegisterClassW(&cls))return 1;
-    win=CreateWindowExW(WS_EX_TOPMOST,cls.lpszClassName,L"Little Keys 2.1",WS_POPUP,0,0,GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN),0,0,h,0);
+    win=CreateWindowExW(WS_EX_TOPMOST,cls.lpszClassName,L"Little Keys 2.1.1",WS_POPUP,0,0,GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN),0,0,h,0);
     if(!win)return 2;
     ShowWindow(win,SW_SHOW);SetForegroundWindow(win);SetFocus(win);
     hook=SetWindowsHookExW(WH_KEYBOARD_LL,keyhook,h,0);
