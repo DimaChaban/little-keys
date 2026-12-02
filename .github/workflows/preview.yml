@@ -61,7 +61,7 @@ jobs:
             if ($p.MainWindowHandle -eq 0) { throw "No main window; runtime/interactive desktop not verified" }
             $shell = New-Object -ComObject WScript.Shell
             if (-not $shell.AppActivate($p.Id)) { throw "Cannot activate game; input test not verified" }
-            foreach ($keys in @('^+{F4}', 'a', 'b', '7', '{SPACE}', '^+{F12}', 'a', '^+{F1}', 'b')) {
+            foreach ($keys in @('^+{F4}', 'a', 'b', '7', ' ', '^+{F12}', 'a', '^+{F1}', 'b', '^+f', 'c', 'd')) {
               [System.Windows.Forms.SendKeys]::SendWait($keys)
               Start-Sleep -Milliseconds 150
               $p.Refresh()
