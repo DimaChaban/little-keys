@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Increasing integer version (201 = 2.0.1)'
+        description: 'Increasing version (210 = 2.1; 201 = legacy smoke test)'
         required: true
         type: string
 permissions:
@@ -34,7 +34,8 @@ jobs:
                   if tag.startswith("v") and tag[1:].isdigit() and int(tag[1:]) >= v:
                       raise SystemExit("Release version must exceed all previous release versions.")
           PY
-      - name: Extract x86 game
+      - name: Extract legacy x86 game for initial smoke test
+        if: inputs.version == '201'
         run: |
           python3 - <<'PY'
           import zipfile
@@ -45,6 +46,13 @@ jobs:
                   raise SystemExit("Invalid EXE size")
               Path("LittleKeys.exe").write_bytes(z.read(info))
           PY
+      - name: Compile updated game from source
+        if: inputs.version != '201'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-i686 binutils-mingw-w64-i686 python3-pil fonts-dejavu-core
+          PATH=/usr/bin:$PATH bash src/build.sh
+          cp build/LittleKeys.exe LittleKeys.exe
       - name: Sign release
         env:
           SIGNING_KEY: ${{ secrets.LITTLE_KEYS_SIGNING_KEY }}
