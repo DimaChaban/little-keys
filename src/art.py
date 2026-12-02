@@ -2,7 +2,7 @@
 from PIL import Image, ImageDraw, ImageFont
 from math import sin,cos,pi
 S=3
-BG='#171e27';CARD='#232c37';BAR='#303d49';INK='#dce2e6';SUB='#9aabb8';EDGE='#526878'
+BG='#263342';CARD='#344252';BAR='#435466';INK='#e5ebee';SUB='#bac8d0';EDGE='#6e8596'
 COL=['#bc858c','#85a9bc','#9cb69a','#c9ad76','#ae98bf','#83b2ae']
 NAMES=['Рожеве коло','Блакитний квадрат','Зелений трикутник','Жовтий прямокутник','Фіолетова зірка','Бірюзовий ромб']
 FONT='/usr/share/fonts/truetype/dejavu/DejaVuSans'
@@ -138,7 +138,7 @@ def screen(i):
             a.rr((x-62,199,x+63,315),13,'#3b514d' if (i-109)%2 and k==correct else BAR,'#8cae95' if (i-109)%2 and k==correct else EDGE);a.shape(opts[k],x,246,30);a.txt(str(k+1),x,299,15,SUB,True)
         return a.finish()
     if i==121:
-        a=Art('МАЛЮВАННЯ','Малюй мишкою або натискай клавіші');a.rr((39,64,601,312),15,'#293746',EDGE);return a.finish()
+        a=Art('МАЛЮВАННЯ','Малюй мишкою або натискай клавіші');a.rr((39,64,601,312),15,'#3c4b5c',EDGE);return a.finish()
     a=Art('ПЕРЕРВА','Час трохи відпочити');a.ball(320,177,75,'#c9bd91');a.el((323,96,421,208),CARD)
     for x,y,r in [(225,135,8),(401,119,6),(420,231,9),(230,233,5)]:a.poly([(x,y-r),(x+r*.3,y-r*.3),(x+r,y),(x+r*.3,y+r*.3),(x,y+r),(x-r*.3,y+r*.3),(x-r,y),(x-r*.3,y-r*.3)],'#a5b4bf')
     a.name('До зустрічі!');return a.finish()
