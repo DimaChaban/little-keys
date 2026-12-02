@@ -1,14 +1,21 @@
 # Release procedure
 
-## One-time bootstrap
-Run the supplied local setup script on the publisher's Mac. It adds the compressed game 2.0 executable, native launcher source and public publisher key. The RSA private key stays in the publisher's secure local directory and as the encrypted GitHub Actions secret `LITTLE_KEYS_SIGNING_KEY`. Never commit the private key.
+## Current bootstrap: 2.1.1 (v211)
 
-The laptop package contains only the public key, base game, launcher and URL configuration. Use the launcher for all future starts. Windows 7 SP1 must have functional TLS 1.2 and trusted roots; do not disable certificate validation.
+Use the final 2.1.1 auto-update ZIP, containing LittleKeys.exe, LittleKeysLauncher.exe, publisher-key.bin, update-url.txt and README.txt. The launcher is compiled with baseline 211. The public key matches the existing repository key. Do not generate a replacement key or rerun the original 2.0 bootstrap script. Keep the existing private key backed up securely. The GitHub Actions secret LITTLE_KEYS_SIGNING_KEY must correspond to this public key.
 
-## Subsequent release
-1. Replace `game/LittleKeys.zip` with a ZIP containing a compatible 32-bit Windows 7 executable named `LittleKeys.exe` at its root. Verify it before committing.
-2. Run the **Publish signed Little Keys update** workflow from main with an increasing integer version (201, 202, etc.).
-3. Verify that the published release contains `latest.txt` and the matching `game-000000NNN.exe`. The workflow signs the manifest, verifies the publisher key, and publishes the release only after both assets are uploaded.
-4. The laptop launcher checks at start, stages a valid signed download while the game is open, and applies it on the next launch. If the network fails, it keeps playing the installed game.
+Extract the ZIP into a fresh user-writable folder on the Windows 7 SP1 laptop. Always run LittleKeysLauncher.exe and replace any old startup shortcut with one pointing to the new launcher. Exit via Ctrl+Shift+Q or Ctrl+Shift+F5. No administrator rights needed.
 
-The first release v201 is an update-path smoke test of the existing game 2.0 binary, not a feature update. No live Windows 7 verification has been completed. The old game source is not available, so this pipeline packages and signs prebuilt binaries; it does not yet build the full game from source.
+## Publish the first current release
+
+Run the manually triggered **Publish signed Little Keys update** workflow from main with version 211, unless v211 already exists. On a Mac with GitHub CLI:
+
+```sh
+gh workflow run release.yml --repo DimaChaban/little-keys --ref main -f version=211
+gh run list --repo DimaChaban/little-keys --workflow release.yml --limit 3
+gh release view v211 --repo DimaChaban/little-keys
+```
+
+The workflow builds the game from source, signs the manifest with the existing key and publishes the release after uploading both assets. Do not use v201 for new installations; it is the legacy 2.0 smoke test.
+
+For subsequent releases, commit the source changes, run the preview workflow and inspect the results, then publish with a strictly increasing version (212, 213, etc.). No manual game ZIP replacement is needed for versions above 201. The laptop checks at startup, downloads a verified update while the game runs, and stages it for the next launch. See update-status.txt in the game folder for diagnostic status. A full update downloads the raw EXE (about 54 MB in 2.1.1). Windows 7 SP1 must have functional TLS 1.2 and trusted roots; do not disable certificate validation. Real Windows 7 execution and live update installation remain unverified.
