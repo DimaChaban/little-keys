@@ -1,0 +1,32 @@
+name: Little Keys 2.1 preview build
+on:
+  push:
+    paths:
+      - 'src/**'
+      - '.github/workflows/preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install x86 compiler and art tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-i686 binutils-mingw-w64-i686 python3-pil fonts-dejavu-core
+      - name: Build and verify Windows 7 x86
+        run: PATH=/usr/bin:$PATH bash src/build.sh
+      - name: Make standalone preview ZIP
+        run: |
+          cp docs/CONTROLS-2.1.txt build/README.txt
+          cd build
+          zip -9 LittleKeys-2.1-preview.zip LittleKeys.exe README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LittleKeys-2.1-Windows7-x86-preview
+          path: |
+            build/LittleKeys-2.1-preview.zip
+            build/transport-preview.png
+          if-no-files-found: error
