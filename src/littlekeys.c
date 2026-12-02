@@ -16,7 +16,7 @@ static HBITMAP buffer;
 static int cw,ch,mode,idx[10],automatic=1,muted,paused,timed;
 static DWORD modeAt,lastInput,sessionAt,keyAt;
 static WCHAR keyText[96];
-static BYTE held[256];
+static BYTE held[256], hookHeld[256];
 static int points,dragging,lastX,lastY;
 struct Mark {int x,y,px,py,c;};
 static struct Mark marks[1500];
@@ -152,11 +152,12 @@ static LRESULT CALLBACK keyhook(int code,WPARAM wp,LPARAM lp){
     if(code>=0&&GetForegroundWindow()==win){
         KBDLLHOOKSTRUCT *e=(KBDLLHOOKSTRUCT*)lp;UINT k=e->vkCode;
         // Suppress OS navigation only while our window is foreground. Parent F5 always available.
+        if(k<256 && (wp==WM_KEYUP||wp==WM_SYSKEYUP) && hookHeld[k]){hookHeld[k]=0;return 1;}
         if(k==VK_LWIN||k==VK_RWIN||((e->flags&LLKHF_ALTDOWN)&&(k==VK_TAB||k==VK_F4||k==VK_ESCAPE||k==VK_SPACE))||
            (k==VK_ESCAPE&&(GetAsyncKeyState(VK_CONTROL)&0x8000))){
             if(k<256){
-                if(wp==WM_KEYUP||wp==WM_SYSKEYUP)held[k]=0;
-                else if(!held[k]){held[k]=1;PostMessageW(win,WM_APP+1,k,(e->scanCode<<16));}
+                if(wp==WM_KEYUP||wp==WM_SYSKEYUP)hookHeld[k]=0;
+                else if(!hookHeld[k]){hookHeld[k]=1;PostMessageW(win,WM_APP+1,k,(e->scanCode<<16));}
             }
             return 1;
         }
@@ -180,7 +181,7 @@ static LRESULT CALLBACK wnd(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             action((UINT)wp,0,0,0);
         return 0;
     case WM_KEYUP:case WM_SYSKEYUP:if(wp<256)held[wp]=0;return 0;
-    case WM_KILLFOCUS:memset(held,0,sizeof(held));dragging=0;return 0;
+    case WM_KILLFOCUS:memset(held,0,sizeof(held));memset(hookHeld,0,sizeof(hookHeld));dragging=0;return 0;
     case WM_LBUTTONDOWN:
         SetFocus(h);action(0,(short)LOWORD(lp),(short)HIWORD(lp),1);
         if(mode==9&&!paused){dragging=1;SetCapture(h);lastX=(short)LOWORD(lp);lastY=(short)HIWORD(lp);}return 0;
