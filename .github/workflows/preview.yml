@@ -1,4 +1,4 @@
-name: Little Keys 2.1 preview build
+name: Little Keys preview build
 on:
   push:
     paths:
@@ -29,6 +29,7 @@ jobs:
           path: |
             build/LittleKeys-2.1-preview.zip
             build/transport-preview.png
+            build/art-preview.png
           if-no-files-found: error
 
   windows-smoke:
@@ -63,8 +64,8 @@ jobs:
               $p.Refresh()
               if ($p.HasExited) { throw "Unexpected exit during input test" }
             }
-            [System.Windows.Forms.SendKeys]::SendWait('^+{F5}')
-            if (-not $p.WaitForExit(5000)) { throw "Parent shortcut did not exit game" }
+            [System.Windows.Forms.SendKeys]::SendWait('^+q')
+            if (-not $p.WaitForExit(5000)) { throw "Parent Ctrl+Shift+Q shortcut did not exit game" }
             if ($p.ExitCode -ne 0) { throw "Nonzero exit: $($p.ExitCode)" }
             Write-Host "Windows Server 2022 x86 application startup/input/exit smoke test passed; not Windows 7 certification."
           } finally {
