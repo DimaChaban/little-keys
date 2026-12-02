@@ -1,9 +1,12 @@
 name: Publish signed Little Keys update
 on:
+  push:
+    branches: [main]
+    paths: ['.github/release-request.txt']
   workflow_dispatch:
     inputs:
       version:
-        description: 'Increasing version (210 = 2.1; 201 = legacy smoke test)'
+        description: 'Increasing version (213 = 2.1.3; 201 = legacy smoke test)'
         required: true
         type: string
 permissions:
@@ -17,9 +20,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Read explicitly requested version
+        id: version
+        env:
+          MANUAL_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then VERSION=$(cat .github/release-request.txt); else VERSION="$MANUAL_VERSION"; fi
+          [[ "$VERSION" =~ ^[1-9][0-9]{2,8}$ ]]
+          printf 'version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
       - name: Validate release version
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -35,7 +47,7 @@ jobs:
                       raise SystemExit("Release version must exceed all previous release versions.")
           PY
       - name: Extract legacy x86 game for initial smoke test
-        if: inputs.version == '201'
+        if: steps.version.outputs.version == '201'
         run: |
           python3 - <<'PY'
           import zipfile
@@ -47,16 +59,16 @@ jobs:
               Path("LittleKeys.exe").write_bytes(z.read(info))
           PY
       - name: Compile updated game from source
-        if: inputs.version != '201'
+        if: steps.version.outputs.version != '201'
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-mingw-w64-i686 binutils-mingw-w64-i686 python3-pil fonts-dejavu-core
+          sudo apt-get install -y gcc-mingw-w64-i686 binutils-mingw-w64-i686 python3-pil fonts-dejavu-core librsvg2-bin
           PATH=/usr/bin:$PATH bash src/build.sh
           cp build/LittleKeys.exe LittleKeys.exe
       - name: Sign release
         env:
           SIGNING_KEY: ${{ secrets.LITTLE_KEYS_SIGNING_KEY }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
           test -n "$SIGNING_KEY"
@@ -79,9 +91,11 @@ jobs:
       - name: Publish complete release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
           tag="v$VERSION"
-          gh release create "$tag" release/latest.txt release/game-*.exe --target "$GITHUB_SHA" --draft --title "Little Keys $VERSION" --notes "Signed Windows 7 x86 update. Applied on next launch."
+          assets=(release/latest.txt release/game-*.exe)
+          if [[ -f src/FLAGS-LICENSE.txt ]]; then assets+=(src/FLAGS-LICENSE.txt); fi
+          gh release create "$tag" "${assets[@]}" --target "$GITHUB_SHA" --draft --title "Little Keys $VERSION" --notes "Signed Windows 7 x86 update. Applied on next launch."
           gh release edit "$tag" --draft=false --latest
