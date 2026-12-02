@@ -2,12 +2,13 @@
 from pathlib import Path
 import math
 from art import screen
+from new_modes import FLAGS, flag_screen, companion
 from PIL import Image, ImageDraw, ImageFont
 
 OUT=Path("build/assets")
 OUT.mkdir(parents=True,exist_ok=True)
-BG=(23,30,39); CARD=(35,44,55); BAR=(48,61,73)
-INK=(220,226,230); SUB=(154,171,184)
+BG=(38,51,66); CARD=(52,66,82); BAR=(67,84,102)
+INK=(229,235,238); SUB=(186,200,208)
 WIDTH,HEIGHT=800,480
 FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 BOLD="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -139,20 +140,34 @@ for i in range(123):
     # Preserve all existing IDs; unused legacy transport slots now reuse original vehicle art.
     save(vehicle(i-20) if 20<=i<25 else screen(i),i)
 for i in range(18):save(vehicle(i),123+i)
+for i in range(len(FLAGS)):save(flag_screen(i),141+i)
+mascot=companion()
+assert mascot.size==(240,480)
+mascot.quantize(colors=256,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE).save(OUT/'161.bmp')
 # Verify each indexed bitmap, expected resolution and format before compilation.
-for i in range(141):
+for i in range(162):
     with Image.open(OUT/f"{i}.bmp") as im:
-        assert im.size==(800,480) and im.mode=="P", i
+        assert im.size==((240,480) if i==161 else (800,480)) and im.mode=="P", i
         im.load()
 overview=Image.new("RGB",(1200,900),BG)
 for j,i in enumerate([0,1,2,4,5,6,14,18,31,32,65,95,101,102,104,105,109,110,121,122]):
     with Image.open(OUT/f"{i}.bmp") as im:
         overview.paste(im.convert("RGB").resize((300,180),Image.Resampling.LANCZOS),(j%4*300,j//4*180))
 overview.save("build/art-preview.png")
+flags_preview=Image.new("RGB",(1000,600),BG)
+for i in range(20):
+    with Image.open(OUT/f"{141+i}.bmp") as im:
+        flags_preview.paste(im.convert("RGB").resize((200,120),Image.Resampling.LANCZOS),(i%5*200,i//5*120))
+flags_preview.crop((0,0,1000,480)).save("build/flags-preview.png")
+combined=Image.new("RGB",(1040,480),BG)
+with Image.open(OUT/"141.bmp") as im:combined.paste(im.convert("RGB"),(0,0))
+combined.paste(mascot,(800,0))
+combined.save("build/companion-preview.png")
 # Asset ids are consecutive and verified at build time.
 with open("build/assets.rc","w",encoding="ascii") as f:
-    for j in range(141):f.write(f'{1000+j} BITMAP "assets/{j}.bmp"\n')
-assert len(list(OUT.glob("*.bmp")))==141
+    for j in range(162):f.write(f'{1000+j} BITMAP "assets/{j}.bmp"\n')
+    f.write('2000 RCDATA "../src/FLAGS-LICENSE.txt"\n')
+assert len(list(OUT.glob("*.bmp")))==162
 # Preview contact sheet for QA, not included in game.
 preview=Image.new("RGB",(960,6*144),BG)
 for n in range(18):
