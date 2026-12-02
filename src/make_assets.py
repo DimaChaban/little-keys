@@ -1,8 +1,7 @@
-"""Recolour all 123 original screens, add 18 original vehicle illustrations.
-The original binary is an immutable art source, not executed or modified.
-Output: indexed DIB resources suitable for Windows 7 on a 2 GB laptop."""
+"""Generate all original Little Keys artwork at native 800x480."""
 from pathlib import Path
-import collections, struct, zipfile, io, math
+import math
+from art import screen
 from PIL import Image, ImageDraw, ImageFont
 
 OUT=Path("build/assets")
@@ -13,78 +12,9 @@ WIDTH,HEIGHT=800,480
 FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 BOLD="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-def recolor(im, palette, index):
-    mode = 1 if 6 <= index < 14 else 0
-    counts=collections.Counter(im.getdata())
-    dominant=[tuple(palette[i*3:i*3+3]) for i,_ in counts.most_common(3)]
-    edge=dominant[1]
-    # The original full-screen card, border/title and text colors.
-    exact={(248,245,238):CARD,edge:BG,(66,74,78):INK,(85,102,119):SUB,
-           (231,235,238):(44,56,67),(231,236,239):(44,56,67),
-           (233,229,219):BAR,(237,233,224):BAR,(232,223,227):BAR}
-    # Piano's whites remain muted and dark keys are still visually distinct.
-    if mode==1:
-        exact[(241,243,246)]=(192,200,203)
-        exact[(60,70,92)]=(61,76,94)
-        exact[(216,220,227)]=(113,127,141)
-    # A light letter tile was often the second-largest color; separate it from the margin.
-    mapped=[]
-    for i in range(256):
-        c=tuple(palette[i*3:i*3+3])
-        if c in exact: out=exact[c]
-        else:
-            r,g,b=c
-            # Reconstruct anti-aliased neutral text and border edges while retaining saturated art.
-            spread=max(c)-min(c); avg=sum(c)/3
-            if spread<28 and 180<=avg<=249:
-                q=(avg-180)/69
-                out=tuple(round(CARD[j]+(BG[j]-CARD[j])*q) for j in range(3))
-            elif spread<35 and avg<155:
-                out=tuple(round(v*.40+INK[j]*.60) for j,v in enumerate(c))
-            elif avg>230:
-                out=tuple(round(v*.77) for v in c)
-            else:
-                out=tuple(round(v*.94+12) for v in c)
-        mapped.extend(out)
-    # Keep darker object details (eyes, wheels, piano numbers) in the art region.
-    # Text in the title/footer gets the light foreground above.
-    art_palette = mapped.copy()
-    if index < 14 or 25 <= index <= 31 or 101 <= index <= 108:
-        for i in range(256):
-            c = tuple(palette[i*3:i*3+3])
-            if max(c)-min(c)<35 and sum(c)/3<155 and c not in ((85,102,119),):
-                art_palette[i*3:i*3+3] = [round(v*.85+9) for v in c]
-        if mode==1:
-            for i in range(256):
-                c=tuple(palette[i*3:i*3+3])
-                if max(c)-min(c)<35 and 155<=sum(c)/3<225 and c not in exact:
-                    art_palette[i*3:i*3+3] = [round(v*.75) for v in c]
-    art=im.crop((0,65,640,290))
-    art.putpalette(art_palette)
-    im.putpalette(mapped)
-    result=im.convert("RGB")
-    result.paste(art.convert("RGB"),(0,65))
-    return result.resize((WIDTH,HEIGHT),Image.Resampling.LANCZOS)
-
 def save(im,index):
-    # Fixed 8-bit storage keeps the final PE below the updater's 96 MiB cap.
+    assert im.size==(WIDTH,HEIGHT), (index,im.size)
     im.quantize(colors=256,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE).save(OUT/f"{index}.bmp")
-
-with zipfile.ZipFile("game/LittleKeys.zip") as z:
-    raw=z.read("LittleKeys.exe")
-header=struct.pack("<IiiHH",40,640,-384,1,8)
-positions=[]; start=0
-while True:
-    pos=raw.find(header,start)
-    if pos<0:break
-    positions.append(pos);start=pos+1
-if len(positions)!=123:raise SystemExit(f"Expected 123 legacy DIBs, found {len(positions)}")
-for j,p in enumerate(positions):
-    if p+1064+640*384>len(raw):raise SystemExit("Truncated DIB")
-    pal=raw[p+40:p+1064]
-    rgb=[v for i in range(0,1024,4) for v in (pal[i+2],pal[i+1],pal[i])]
-    im=Image.frombytes("P",(640,384),raw[p+1064:p+1064+640*384])
-    save(recolor(im,rgb,j),j)
 
 # Vehicle art: supersampled, layered silhouettes with rounded edges, muted highlights,
 # a consistent ground shadow, distinct windows, wheels and identifying details.
@@ -205,7 +135,20 @@ def vehicle(kind):
         poly([(379,318),(400,360),(421,318)],"#bc9d76")
     return im.resize((WIDTH,HEIGHT),Image.Resampling.LANCZOS)
 
+for i in range(123):
+    # Preserve all existing IDs; unused legacy transport slots now reuse original vehicle art.
+    save(vehicle(i-20) if 20<=i<25 else screen(i),i)
 for i in range(18):save(vehicle(i),123+i)
+# Verify each indexed bitmap, expected resolution and format before compilation.
+for i in range(141):
+    with Image.open(OUT/f"{i}.bmp") as im:
+        assert im.size==(800,480) and im.mode=="P", i
+        im.load()
+overview=Image.new("RGB",(1200,900),BG)
+for j,i in enumerate([0,1,2,4,5,6,14,18,31,32,65,95,101,102,104,105,109,110,121,122]):
+    with Image.open(OUT/f"{i}.bmp") as im:
+        overview.paste(im.convert("RGB").resize((300,180),Image.Resampling.LANCZOS),(j%4*300,j//4*180))
+overview.save("build/art-preview.png")
 # Asset ids are consecutive and verified at build time.
 with open("build/assets.rc","w",encoding="ascii") as f:
     for j in range(141):f.write(f'{1000+j} BITMAP "assets/{j}.bmp"\n')
