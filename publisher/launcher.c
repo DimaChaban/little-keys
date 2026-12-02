@@ -4,7 +4,9 @@ typedef unsigned long D; typedef int B; typedef unsigned short W; typedef void* 
 #define C __stdcall
 #define BAD ((H)-1)
 #define MAXPAY (96UL*1024*1024)
-#define BASE 200
+#ifndef BASE
+#define BASE 211
+#endif
 I D C GetModuleFileNameW(H,W*,D); I B C SetCurrentDirectoryW(S); I D C GetLastError(void); I H C CreateMutexW(H,B,S); I B C CloseHandle(H); I void C ExitProcess(D); I D C WaitForSingleObject(H,D);
 I H C CreateFileW(S,D,D,H,D,D,H); I B C ReadFile(H,void*,D,D*,H); I B C WriteFile(H,const void*,D,D*,H); I B C FlushFileBuffers(H); I B C MoveFileExW(S,S,D); I B C DeleteFileW(S); I D C GetFileAttributesW(S);
 typedef struct {D cb; W *a,*b,*c; D d,e,f,g,h,i,j,k; unsigned short l,m; U *n; H o,p,q;} SI; typedef struct {H process,thread; D pid,tid;} PI;
@@ -22,7 +24,7 @@ static void cat(W *a,S b){cp(a+wl(a),b);}
 static void dec(D v,char *p){int i;for(i=8;i>=0;i--){p[i]='0'+v%10;v/=10;}p[9]=0;}
 static void path(D v,W *p){char a[10];int i;dec(v,a);cp(p,L"game-");for(i=0;i<9;i++)p[5+i]=a[i];cp(p+14,L".exe");}
 static int nib(char c){if(c>='0'&&c<='9')return c-'0';if(c>='a'&&c<='f')return c-'a'+10;return -1;}
-static B parse(char *s,D n,Manifest *m){D i,v=0;if(n!=587&&n!=588&&n!=589)return 0;for(i=0;i<9;i++){if(s[i]<'0'||s[i]>'9')return 0;v=v*10+s[i]-'0';}if(s[9]!=' '||v<=BASE)return 0;for(i=0;i<64;i++){if(nib(s[i+10])<0)return 0;m->hex[i]=s[i+10];}m->hex[64]=0;if(s[74]!=' ')return 0;for(i=0;i<512;i++){if(nib(s[i+75])<0)return 0;m->signature[i]=s[i+75];}m->signature[512]=0;if(n==588&&s[587]!='\n')return 0;if(n==589&&(s[587]!='\r'||s[588]!='\n'))return 0;m->ver=v;return 1;}
+static B parse(char *s,D n,Manifest *m){D i,v=0;if(n!=587&&n!=588&&n!=589)return 0;for(i=0;i<9;i++){if(s[i]<'0'||s[i]>'9')return 0;v=v*10+s[i]-'0';}if(s[9]!=' '||v<=200)return 0;for(i=0;i<64;i++){if(nib(s[i+10])<0)return 0;m->hex[i]=s[i+10];}m->hex[64]=0;if(s[74]!=' ')return 0;for(i=0;i<512;i++){if(nib(s[i+75])<0)return 0;m->signature[i]=s[i+75];}m->signature[512]=0;if(n==588&&s[587]!='\n')return 0;if(n==589&&(s[587]!='\r'||s[588]!='\n'))return 0;m->ver=v;return 1;}
 static D small(S p,char *s,D cap){H f=CreateFileW(p,0x80000000,1,0,3,0,0);D n=0;if(f==BAD)return 0;if(!ReadFile(f,s,cap,&n,0)||n==cap)n=0;CloseHandle(f);return n;}
 static B local(S p,Manifest*m){char a[600];return parse(a,small(p,a,sizeof(a)),m);}
 static B marker(S p,Manifest*m){char a[589];D n;H f;int i;dec(m->ver,a);a[9]=' ';for(i=0;i<64;i++)a[10+i]=m->hex[i];a[74]=' ';for(i=0;i<512;i++)a[75+i]=m->signature[i];a[587]='\n';f=CreateFileW(L"marker.tmp",0x40000000,0,0,2,0,0);if(f==BAD)return 0;B ok=WriteFile(f,a,588,&n,0)&&n==588&&FlushFileBuffers(f);CloseHandle(f);if(ok)ok=MoveFileExW(L"marker.tmp",p,1|8);if(!ok)DeleteFileW(L"marker.tmp");return ok;}
@@ -38,6 +40,6 @@ static void update(D installed){H session=0,conn=0,r=0,f=BAD;D tls=0x800,policy=
 end: hashend();if(f!=BAD)CloseHandle(f);DeleteFileW(L"download.tmp");if(r)WinHttpCloseHandle(r);if(conn)WinHttpCloseHandle(conn);if(session)WinHttpCloseHandle(session);}
 static H launch(S file){SI s;PI p;W full[1100];zero(&s,sizeof(s));zero(&p,sizeof(p));s.cb=sizeof(s);cp(full,dir);cat(full,L"\\");cat(full,file);if(!CreateProcessW(full,0,0,0,0,0,0,dir,&s,&p))return 0;CloseHandle(p.thread);return p.process;}
 void mainCRTStartup(void){D n=GetModuleFileNameW(0,dir,1024),v=BASE;H mutex,proc=0;Manifest m,p;W file[32];if(!n||n>=1024)ExitProcess(1);while(n&&dir[n-1]!='\\')n--;if(!n)ExitProcess(1);dir[n-1]=0;if(!SetCurrentDirectoryW(dir))ExitProcess(1);mutex=CreateMutexW(0,0,L"Local\\LittleKeysLauncherV1");if(!mutex||GetLastError()==183)ExitProcess(0);
-if(local(L"installed.txt",&m)&&authenticated(&m)){path(m.ver,file);if(verified(file,&m))v=m.ver;}
+if(local(L"installed.txt",&m)&&m.ver>BASE&&authenticated(&m)){path(m.ver,file);if(verified(file,&m))v=m.ver;}
 if(local(L"pending.txt",&p)&&p.ver>v&&authenticated(&p)){path(p.ver,file);if(verified(file,&p)){proc=launch(file);if(proc&&WaitForSingleObject(proc,1200)==0){CloseHandle(proc);proc=0;DeleteFileW(L"pending.txt");}if(proc){v=p.ver;if(marker(L"installed.txt",&p))DeleteFileW(L"pending.txt");}}}
 if(!proc&&v>BASE){path(v,file);proc=launch(file);}if(!proc){v=BASE;proc=launch(L"LittleKeys.exe");}if(!proc){MessageBoxW(0,L"LittleKeys.exe could not start. Extract all files into the same folder.",L"Little Keys",0x10);ExitProcess(1);}update(v);WaitForSingleObject(proc,0xffffffff);CloseHandle(proc);CloseHandle(mutex);ExitProcess(0);}
