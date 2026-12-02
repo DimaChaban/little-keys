@@ -30,3 +30,43 @@ jobs:
             build/LittleKeys-2.1-preview.zip
             build/transport-preview.png
           if-no-files-found: error
+
+  windows-smoke:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: LittleKeys-2.1-Windows7-x86-preview
+          path: preview
+      - name: Run real Win32 launch and parent exit smoke test
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Expand-Archive preview/LittleKeys-2.1-preview.zip -DestinationPath game
+          Add-Type -AssemblyName System.Windows.Forms
+          $p = Start-Process -FilePath (Resolve-Path game/LittleKeys.exe).Path -PassThru
+          try {
+            for ($i=0; $i -lt 40; $i++) {
+              Start-Sleep -Milliseconds 250
+              $p.Refresh()
+              if ($p.HasExited) { throw "Game exited during startup: $($p.ExitCode)" }
+              if ($p.MainWindowHandle -ne 0) { break }
+            }
+            if ($p.MainWindowHandle -eq 0) { throw "No main window; runtime/interactive desktop not verified" }
+            $shell = New-Object -ComObject WScript.Shell
+            if (-not $shell.AppActivate($p.Id)) { throw "Cannot activate game; input test not verified" }
+            foreach ($keys in @('^+{F4}', 'a', 'b', '7', '{SPACE}', '^+{F12}', 'a', '^+{F1}', 'b')) {
+              [System.Windows.Forms.SendKeys]::SendWait($keys)
+              Start-Sleep -Milliseconds 150
+              $p.Refresh()
+              if ($p.HasExited) { throw "Unexpected exit during input test" }
+            }
+            [System.Windows.Forms.SendKeys]::SendWait('^+{F5}')
+            if (-not $p.WaitForExit(5000)) { throw "Parent shortcut did not exit game" }
+            if ($p.ExitCode -ne 0) { throw "Nonzero exit: $($p.ExitCode)" }
+            Write-Host "Windows Server 2022 x86 application startup/input/exit smoke test passed; not Windows 7 certification."
+          } finally {
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          }
