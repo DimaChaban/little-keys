@@ -1,4 +1,4 @@
-// Little Keys 2.1: native Win32, no network or external runtime.
+// Little Keys 2.1.2: native Win32, no network or external runtime.
 #define WIN32_LEAN_AND_MEAN
 #define _WIN32_WINNT 0x0601
 #include <windows.h>
@@ -60,6 +60,9 @@ static void draw(){
             SelectObject(canvas,old);DeleteObject(pen);
         }
     }
+    // Subtle version indicator lets parents verify the staged update.
+    RECT version={cw*87/100,ch-ch/7,cw,ch};
+    text(canvas,L"2.1.2",version,ch/45+5,RGB(154,171,184),0);
     if(keyText[0]){
         RECT r={cw/10,ch-ch/7,cw*9/10,ch};
         paintrect(canvas,r.left+cw/20,r.top+3,r.right-r.left-cw/10,r.bottom-r.top-6,panel);
@@ -205,7 +208,7 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR cmd,int show){
     if(!canvas||!source)return 3;
     WNDCLASSW cls={0};cls.lpfnWndProc=wnd;cls.hInstance=h;cls.hCursor=LoadCursorW(0,IDC_ARROW);cls.lpszClassName=L"LittleKeys21";
     if(!RegisterClassW(&cls))return 1;
-    win=CreateWindowExW(WS_EX_TOPMOST,cls.lpszClassName,L"Little Keys 2.1.1",WS_POPUP,0,0,GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN),0,0,h,0);
+    win=CreateWindowExW(WS_EX_TOPMOST,cls.lpszClassName,L"Little Keys 2.1.2",WS_POPUP,0,0,GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN),0,0,h,0);
     if(!win)return 2;
     ShowWindow(win,SW_SHOW);SetForegroundWindow(win);SetFocus(win);
     hook=SetWindowsHookExW(WH_KEYBOARD_LL,keyhook,h,0);
