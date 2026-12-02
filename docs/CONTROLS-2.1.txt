@@ -1,10 +1,12 @@
-Little Keys 2.1.1 (v211), Windows 7 SP1 x86
-Run LittleKeysLauncher.exe from the fully extracted auto-update package.
+Little Keys 2.1.3 (v213), Windows 7 SP1 x86
+Run LittleKeysLauncher.exe from the existing fully extracted auto-update package.
+For standalone preview QA only, run LittleKeys.exe.
 Ctrl+Shift+Q or Ctrl+Shift+F5 = EXIT. F12 = bubbles.
 Ctrl+Shift+F1 animals, F2 piano, F3 shapes, F4 transport, F6 alphabet,
 F7 counting, F8 fruit, F9 matching, F10 drawing, F11 auto mode.
-Ctrl+Shift+M sound; P pause; T ten-minute timer; C clear drawing.
+Ctrl+Shift+F flags; M sound; P pause; T ten-minute timer; C clear drawing.
 Each key is displayed for two seconds. No key repeat, no background music.
-Dark neutral design, 18 vehicles, 10 modes. Automatic change on input after 90 seconds.
+Slate design, 18 vehicles, 11 modes, 19 country flags and the EU.
+A waving boy and Ukrainian greeting remain visible on every screen. Automatic change on input after 90 seconds.
 No telemetry, no network in game. Ctrl+Alt+Del and hardware power cannot be blocked.
 Use a limited Windows account. Real Windows 7 runtime remains unverified.
