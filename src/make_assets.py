@@ -13,7 +13,8 @@ WIDTH,HEIGHT=800,480
 FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 BOLD="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-def recolor(im, palette, mode):
+def recolor(im, palette, index):
+    mode = 1 if 6 <= index < 14 else 0
     counts=collections.Counter(im.getdata())
     dominant=[tuple(palette[i*3:i*3+3]) for i,_ in counts.most_common(3)]
     edge=dominant[1]
@@ -45,8 +46,25 @@ def recolor(im, palette, mode):
             else:
                 out=tuple(round(v*.94+12) for v in c)
         mapped.extend(out)
+    # Keep darker object details (eyes, wheels, piano numbers) in the art region.
+    # Text in the title/footer gets the light foreground above.
+    art_palette = mapped.copy()
+    if index < 14 or 25 <= index <= 31 or 101 <= index <= 108:
+        for i in range(256):
+            c = tuple(palette[i*3:i*3+3])
+            if max(c)-min(c)<35 and sum(c)/3<155 and c not in ((85,102,119),):
+                art_palette[i*3:i*3+3] = [round(v*.85+9) for v in c]
+        if mode==1:
+            for i in range(256):
+                c=tuple(palette[i*3:i*3+3])
+                if max(c)-min(c)<35 and 155<=sum(c)/3<225 and c not in exact:
+                    art_palette[i*3:i*3+3] = [round(v*.75) for v in c]
+    art=im.crop((0,65,640,290))
+    art.putpalette(art_palette)
     im.putpalette(mapped)
-    return im.convert("RGB").resize((WIDTH,HEIGHT),Image.Resampling.LANCZOS)
+    result=im.convert("RGB")
+    result.paste(art.convert("RGB"),(0,65))
+    return result.resize((WIDTH,HEIGHT),Image.Resampling.LANCZOS)
 
 def save(im,index):
     # Fixed 8-bit storage keeps the final PE below the updater's 96 MiB cap.
@@ -66,7 +84,7 @@ for j,p in enumerate(positions):
     pal=raw[p+40:p+1064]
     rgb=[v for i in range(0,1024,4) for v in (pal[i+2],pal[i+1],pal[i])]
     im=Image.frombytes("P",(640,384),raw[p+1064:p+1064+640*384])
-    save(recolor(im,rgb,1 if 6<=j<14 else 0),j)
+    save(recolor(im,rgb,j),j)
 
 # Vehicle art: supersampled, layered silhouettes with rounded edges, muted highlights,
 # a consistent ground shadow, distinct windows, wheels and identifying details.
